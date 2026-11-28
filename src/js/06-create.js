@@ -54,6 +54,7 @@ function openCreate(opts = {}) {
       // guess client from the title
       const cf = clientField(); if (cf && !hasVal(fields[cf.id])) { const o = cf.options.find(o => o.id !== 'all' && new RegExp(`\\b${o.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(clean)); if (o) fields[cf.id] = o.id; }
       const t = { type_id: st.type_id, title: clean, fields, priority: found.priority ?? st.priority, assignee_id: found.assignee ?? st.assignee_id, project_id: st.project_id, sprint: st.sprint, due_date: st.due_date, flags: [] };
+      if (!t.assignee_id && !st.noOne && !routeFor(t)) t.assignee_id = uid(); // no one picked: it's yours, so it shows in your My turn
       return t;
     };
     const drawSentence = () => {
@@ -70,7 +71,7 @@ function openCreate(opts = {}) {
           else if (f.kind === 'person') pickPerson(e.currentTarget, cur, v => { st.fields[f.id] = v; drawSentence(); });
         }, !txt));
       }
-      parts.push(devWord(), w(t.assignee_id ? first(prof(t.assignee_id)) : route ? `${first(prof(route.user))} (${route.why})` : 'no one yet', e => pickPerson(e.currentTarget, st.assignee_id, v => { st.assignee_id = v; st.assigneeManual = true; drawSentence(); }, route ? `Automatic: ${first(prof(route.user))} (${route.why})` : 'Nobody yet'), !t.assignee_id && !route));
+      parts.push(devWord(), w(t.assignee_id ? first(prof(t.assignee_id)) : route ? `${first(prof(route.user))} (${route.why})` : 'no one yet', e => pickPerson(e.currentTarget, t.assignee_id, v => { st.assignee_id = v; st.noOne = !v; st.assigneeManual = true; drawSentence(); }, route ? `Automatic: ${first(prof(route.user))} (${route.why})` : 'Nobody yet'), !t.assignee_id && !route));
       parts.push(', ', w(t.priority ? prioName(t.priority) + ' priority' : 'no priority', e => picker(e.currentTarget, { options: PRIOS.map(p => ({ v: p.k, label: p.n, icon: prioGlyph(p.k) })), value: t.priority, search: false, onPick: v => { st.priority = v; drawSentence(); } }), !t.priority));
       if (usesSprints()) parts.push(', ', w(t.sprint ? `Sprint ${t.sprint}` : 'no sprint', e => { const c = sprintOf(); picker(e.currentTarget, { options: [c, c + 1, c + 2].map(n => ({ v: n, label: `Sprint ${n}`, sub: n === c ? 'current' : '' })).concat([{ v: null, label: 'No sprint' }]), value: st.sprint, search: false, onPick: v => { st.sprint = v; drawSentence(); } }); }, !t.sprint));
       parts.push(', ', w(t.due_date ? 'due ' + fmtDate(t.due_date) : 'no due date', e => pickDate(e.currentTarget, st.due_date, v => { st.due_date = v; drawSentence(); }), !t.due_date));
