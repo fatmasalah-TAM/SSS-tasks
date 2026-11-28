@@ -105,6 +105,13 @@ function inviteMessage(i) {
   return `*${first(me())} added you to the ${S.ws.name} team on ${appName()}.*\nTap the link to join. Your name and email are already filled in — just choose a password:\n${inviteLink(i)}\n\nThe link works once and expires in 7 days.`;
 }
 /* adding people: admins, and members an admin has trusted with it */
+const inviteExpired = i => Date.now() - new Date(i.created_at) > 7 * 864e5;
+/* Resend: a fresh 7 days, then the message to send again */
+async function resendInvite(i, redraw) {
+  const row = Object.assign({}, i, { created_at: nowIso() }); delete row.id;
+  const r = await write({ t: 'invites', op: 'upsert', row }); if (r.error) return toast(errText(r.error));
+  Object.assign(i, row); redraw && redraw(); shareInvite(i); toast(`Invite renewed for 7 more days`);
+}
 function canInvite() { return isAdmin() || !!S.members.find(m => m.user_id === uid())?.can_invite; }
 function invitePanel(redraw) {
   const nameI = h('input', { type: 'text', id: 'inviteName', placeholder: 'Full name', 'aria-label': 'Name' });
@@ -121,9 +128,13 @@ function invitePanel(redraw) {
     S.invites = S.invites.filter(i => i.email !== email).concat(row); emailI.value = ''; nameI.value = ''; redraw(); shareInvite(row);
   };
   return panel('Invite people', 'invites',
-    ...S.invites.map(i => h('div', { class: 'prow' }, avatar(null, { size: 'lg' }), h('div', { class: 'nm' }, h('div', { text: i.full_name || i.email }), h('div', { class: 'sub', text: `${i.email} · ${i.role}${i.department ? ' · ' + (deptOf(i.department)?.l || i.department) : ''} · ${(Date.now() - new Date(i.created_at)) > 7 * 864e5 ? 'expired' : 'expires ' + fmtDate(new Date(new Date(i.created_at).getTime() + 7 * 864e5).toISOString())}` })),
-      h('button', { class: 'btn sm', onclick: () => (Date.now() - new Date(i.created_at)) > 7 * 864e5 ? (async () => { const row = Object.assign({}, i, { created_at: nowIso() }); await write({ t: 'invites', op: 'upsert', row }); Object.assign(i, row); redraw(); shareInvite(i); })() : shareInvite(i) }, icon('whatsapp', 14), 'Send'),
-      h('button', { class: 'btn sm ghost danger', onclick: async () => { const { error } = await sb.from('invites').delete().eq('email', i.email).eq('workspace_id', S.ws.id); if (error) return toast(errText(error)); S.invites = S.invites.filter(x => x.email !== i.email); redraw(); toast('Invite cancelled'); } }, 'Cancel'))),
+    S.invites.length ? h('div', { class: 'invwait', 'data-invites-waiting': '1' }, h('b', { text: `Not joined yet (${S.invites.length})` }),
+      h('span', { class: 'note', text: 'Invites work for 7 days. Resend gives them 7 more days and a fresh message to send.' })) : null,
+    ...S.invites.map(i => { const old = inviteExpired(i); return h('div', { class: 'prow', 'data-invite': i.email }, avatar(null, { size: 'lg' }),
+      h('div', { class: 'nm' }, h('div', {}, h('span', { text: i.full_name || i.email }), ' ', h('span', { class: 'invstate' + (old ? ' old' : ''), text: old ? 'Expired' : 'Waiting' })),
+        h('div', { class: 'sub', text: `${i.email} · ${i.role}${i.department ? ' · ' + (deptOf(i.department)?.l || i.department) : ''} · ${old ? 'sent ' + fmtDate(i.created_at) : 'works until ' + fmtDate(new Date(new Date(i.created_at).getTime() + 7 * 864e5).toISOString())}` })),
+      h('button', { class: 'btn sm', 'data-invite-resend': i.email, onclick: () => resendInvite(i, redraw) }, icon('whatsapp', 14), 'Resend'),
+      h('button', { class: 'btn sm ghost danger', onclick: async () => { const { error } = await sb.from('invites').delete().eq('email', i.email).eq('workspace_id', S.ws.id); if (error) return toast(errText(error)); S.invites = S.invites.filter(x => x.email !== i.email); redraw(); toast('Invite cancelled'); } }, 'Cancel')); }),
     h('div', { class: 'pbody' }, h('div', { class: 'grid2' }, nameI, emailI), h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, deptI, roleI, h('span', { class: 'sp' }), sendBtn),
       h('p', { class: 'note', text: 'Any email works. You’ll get a personal link to send on WhatsApp; it works once and expires in 7 days.' }),
       manyInvites(deptI, redraw)),

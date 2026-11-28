@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KzMwe8jvp2JuIli/BEPmIUhLpDVrzvw0YlPAtu/SBYg=' 'sha256-XdVllEJUUlY2mpnvkJOutvZqFFdAOpa9N/wxN6Bu9/U=' 'sha256-/VZgHfjtmVnpYIWHBmtS+dbyZVq3LdeiaQoVTVGvrgg=' https://cdn.jsdelivr.net https://8x8.vc; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://epictdzctjgbsctobejh.supabase.co https://*.supabase.co; media-src 'self' data: blob: https://epictdzctjgbsctobejh.supabase.co https://*.supabase.co; connect-src 'self' https://epictdzctjgbsctobejh.supabase.co wss://epictdzctjgbsctobejh.supabase.co https://cdn.jsdelivr.net https://api.languagetool.org; frame-src https://8x8.vc https://*.8x8.vc; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KzMwe8jvp2JuIli/BEPmIUhLpDVrzvw0YlPAtu/SBYg=' 'sha256-XdVllEJUUlY2mpnvkJOutvZqFFdAOpa9N/wxN6Bu9/U=' 'sha256-4KyqGWB6OSzCigW5mMZTDKu9s3brQCSPDo3eYfq8pfQ=' https://cdn.jsdelivr.net https://8x8.vc; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://epictdzctjgbsctobejh.supabase.co https://*.supabase.co; media-src 'self' data: blob: https://epictdzctjgbsctobejh.supabase.co https://*.supabase.co; connect-src 'self' https://epictdzctjgbsctobejh.supabase.co wss://epictdzctjgbsctobejh.supabase.co https://cdn.jsdelivr.net https://api.languagetool.org; frame-src https://8x8.vc https://*.8x8.vc; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="ovrto-build" content="b95dbe93b699">
+<meta name="ovrto-build" content="df3855be18a3">
 <title>Ovrto</title>
 <meta name="description" content="Over to you. Every task shows whose turn it is.">
 <meta name="theme-color" content="#0D0D0F">
@@ -1421,6 +1421,9 @@ input[type=date]::-webkit-date-and-time-value{text-align:start}
 .words .wgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 @media (max-width:560px){.words .wgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .words input{min-width:0;width:100%;box-sizing:border-box}
+.invwait{display:flex;flex-direction:column;gap:2px;padding:12px 16px 4px}
+.invstate{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--ink);vertical-align:1px}
+.invstate.old{background:color-mix(in srgb,var(--danger,#c0392b) 16%,transparent);color:var(--danger,#c0392b)}
 </style>
 </head>
 <body>
@@ -2947,7 +2950,14 @@ function viewMyTurn() {
     h('span', { text: 'It’s just you here so far. Ovrto works best when the whole team is in.' }),
     h('button', { class: 'btn sm pri', onclick: () => openSettings('workspace', 'invites') }, icon('invite', 14), 'Invite teammates'),
     h('button', { class: 'x', 'aria-label': 'Hide', onclick: () => { store.set('hideInviteNudge.' + S.ws.id, true); render(); } }, icon('x', 14))) : null;
-  const top = [hero, stats, tellBar(), agentCard(), leaveBanners(), waitingSection(), lonely];
+  // invites nobody used before they ran out: one tap to send them again
+  const stale = canInvite() ? S.invites.filter(inviteExpired) : [];
+  const staleKey = 'hideStaleInvites.' + S.ws.id + '.' + stale.map(i => i.email).sort().join(',');
+  const staleNote = stale.length && !store.get(staleKey, false) ? h('div', { class: 'info invite-nudge', role: 'note', 'data-stale-invites': String(stale.length) },
+    h('span', { text: stale.length === 1 ? `${stale[0].full_name || stale[0].email} hasn’t joined yet and the invite expired.` : `${stale.length} people haven’t joined yet and their invites expired.` }),
+    h('button', { class: 'btn sm pri', onclick: () => stale.length === 1 ? resendInvite(stale[0], render) : openSettings('workspace', 'invites') }, icon('whatsapp', 14), 'Resend'),
+    h('button', { class: 'x', 'aria-label': 'Hide', onclick: () => { store.set(staleKey, true); render(); } }, icon('x', 14))) : null;
+  const top = [hero, stats, tellBar(), agentCard(), leaveBanners(), waitingSection(), lonely, staleNote];
   if (!S.tasks.length) return [h('div', { class: 'scroll turnpage' }, ...top, h('div', { 'data-tour': 'turn-now' }, emptyState('0 TASKS', 'Clear ground. Add the first task.', { label: 'New task', fn: () => openCreate() }, { label: 'Import from a file', fn: () => openImport() })))];
   return [h('div', { class: 'scroll turnpage' }, ...top,
     now.length ? sec('Your tasks', now, 'turn-now') : h('div', { 'data-tour': 'turn-now' }, emptyState('YOUR MOVE · 0', 'No tasks of yours right now.', { label: 'See the board', fn: () => go({ v: 'work' }) })),
@@ -3863,6 +3873,13 @@ function inviteMessage(i) {
   return `*${first(me())} added you to the ${S.ws.name} team on ${appName()}.*\nTap the link to join. Your name and email are already filled in — just choose a password:\n${inviteLink(i)}\n\nThe link works once and expires in 7 days.`;
 }
 /* adding people: admins, and members an admin has trusted with it */
+const inviteExpired = i => Date.now() - new Date(i.created_at) > 7 * 864e5;
+/* Resend: a fresh 7 days, then the message to send again */
+async function resendInvite(i, redraw) {
+  const row = Object.assign({}, i, { created_at: nowIso() }); delete row.id;
+  const r = await write({ t: 'invites', op: 'upsert', row }); if (r.error) return toast(errText(r.error));
+  Object.assign(i, row); redraw && redraw(); shareInvite(i); toast(`Invite renewed for 7 more days`);
+}
 function canInvite() { return isAdmin() || !!S.members.find(m => m.user_id === uid())?.can_invite; }
 function invitePanel(redraw) {
   const nameI = h('input', { type: 'text', id: 'inviteName', placeholder: 'Full name', 'aria-label': 'Name' });
@@ -3879,9 +3896,13 @@ function invitePanel(redraw) {
     S.invites = S.invites.filter(i => i.email !== email).concat(row); emailI.value = ''; nameI.value = ''; redraw(); shareInvite(row);
   };
   return panel('Invite people', 'invites',
-    ...S.invites.map(i => h('div', { class: 'prow' }, avatar(null, { size: 'lg' }), h('div', { class: 'nm' }, h('div', { text: i.full_name || i.email }), h('div', { class: 'sub', text: `${i.email} · ${i.role}${i.department ? ' · ' + (deptOf(i.department)?.l || i.department) : ''} · ${(Date.now() - new Date(i.created_at)) > 7 * 864e5 ? 'expired' : 'expires ' + fmtDate(new Date(new Date(i.created_at).getTime() + 7 * 864e5).toISOString())}` })),
-      h('button', { class: 'btn sm', onclick: () => (Date.now() - new Date(i.created_at)) > 7 * 864e5 ? (async () => { const row = Object.assign({}, i, { created_at: nowIso() }); await write({ t: 'invites', op: 'upsert', row }); Object.assign(i, row); redraw(); shareInvite(i); })() : shareInvite(i) }, icon('whatsapp', 14), 'Send'),
-      h('button', { class: 'btn sm ghost danger', onclick: async () => { const { error } = await sb.from('invites').delete().eq('email', i.email).eq('workspace_id', S.ws.id); if (error) return toast(errText(error)); S.invites = S.invites.filter(x => x.email !== i.email); redraw(); toast('Invite cancelled'); } }, 'Cancel'))),
+    S.invites.length ? h('div', { class: 'invwait', 'data-invites-waiting': '1' }, h('b', { text: `Not joined yet (${S.invites.length})` }),
+      h('span', { class: 'note', text: 'Invites work for 7 days. Resend gives them 7 more days and a fresh message to send.' })) : null,
+    ...S.invites.map(i => { const old = inviteExpired(i); return h('div', { class: 'prow', 'data-invite': i.email }, avatar(null, { size: 'lg' }),
+      h('div', { class: 'nm' }, h('div', {}, h('span', { text: i.full_name || i.email }), ' ', h('span', { class: 'invstate' + (old ? ' old' : ''), text: old ? 'Expired' : 'Waiting' })),
+        h('div', { class: 'sub', text: `${i.email} · ${i.role}${i.department ? ' · ' + (deptOf(i.department)?.l || i.department) : ''} · ${old ? 'sent ' + fmtDate(i.created_at) : 'works until ' + fmtDate(new Date(new Date(i.created_at).getTime() + 7 * 864e5).toISOString())}` })),
+      h('button', { class: 'btn sm', 'data-invite-resend': i.email, onclick: () => resendInvite(i, redraw) }, icon('whatsapp', 14), 'Resend'),
+      h('button', { class: 'btn sm ghost danger', onclick: async () => { const { error } = await sb.from('invites').delete().eq('email', i.email).eq('workspace_id', S.ws.id); if (error) return toast(errText(error)); S.invites = S.invites.filter(x => x.email !== i.email); redraw(); toast('Invite cancelled'); } }, 'Cancel')); }),
     h('div', { class: 'pbody' }, h('div', { class: 'grid2' }, nameI, emailI), h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, deptI, roleI, h('span', { class: 'sp' }), sendBtn),
       h('p', { class: 'note', text: 'Any email works. You’ll get a personal link to send on WhatsApp; it works once and expires in 7 days.' }),
       manyInvites(deptI, redraw)),
@@ -4648,7 +4669,7 @@ addEventListener('online', () => { if (S.ws) { flushOutbox(); setupRealtime(); c
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkUpdate(); if (S.ws) { flushOutbox(); setupRealtime(); catchUp(); } } });
 
 /* a new version was uploaded: phones (and apps saved to the home screen) pick it up by themselves */
-const BUILD = 'b95dbe93b699';
+const BUILD = 'df3855be18a3';
 let updLast = 0, updShown = false;
 async function checkUpdate(force) {
   if (!force && Date.now() - updLast < 60000) return; updLast = Date.now();
@@ -10402,6 +10423,8 @@ Object.assign(AR.exact, {"Set up Passwords first, then it will be shared with yo
 AR.patterns.unshift(["^Waiting for (.+) to set up Passwords$", "مستني $1 يجهّز الباسوردات"]);
 Object.assign(AR.exact, {"Set up Passwords": "جهّز الباسوردات", "Passwords is set up": "الباسوردات جاهزة", "Unlock Passwords": "افتح الباسوردات", "Your Passwords passphrase": "عبارة السر بتاعة الباسوردات", "Set up Passwords to receive logins": "جهّز الباسوردات عشان تستلم الحسابات"});
 AR.patterns.unshift(["^(.+) hasn’t set up Passwords yet\\. (.+)$", "$1 لسه ما جهّزش الباسوردات. $2"], ["^Handed over to (.+)\\. Logins reach them once they set up Passwords$", "اتسلّم لـ $1. الحسابات هتوصله أول ما يجهّز الباسوردات"], ["^(.+) will get it as soon as they set up Passwords$", "$1 هيوصله أول ما يجهّز الباسوردات"], ["^Saved\\. (.+) will get it as soon as they set up Passwords$", "اتحفظ. $1 هيوصله أول ما يجهّز الباسوردات"]);
+Object.assign(AR.exact, {"Resend": "ابعت تاني", "Expired": "خلصت", "Invites work for 7 days. Resend gives them 7 more days and a fresh message to send.": "الدعوة شغالة 7 أيام. \"ابعت تاني\" بتديها 7 أيام كمان ورسالة جديدة تبعتها.", "Invite renewed for 7 more days": "الدعوة اتجددت 7 أيام كمان"});
+AR.patterns.unshift(["^Not joined yet \\((\\d+)\\)$", "لسه ما دخلوش ($1)"], ["^(.+) hasn’t joined yet and the invite expired\\.$", "$1 لسه ما دخلش والدعوة خلصت."], ["^(\\d+) people haven’t joined yet and their invites expired\\.$", "$1 لسه ما دخلوش ودعواتهم خلصت."]);
 var LANG = (() => { try { return JSON.parse(localStorage.getItem('baton.lang') || '"en"') === 'ar' ? 'ar' : 'en'; } catch { return 'en'; } })();
 const isAr = () => LANG === 'ar';
 var I18N_SKIP = '.row .t,.tc:not(.waitrow) .tt>b,.card>.t,.inrow .t,.stuck-row .t,.rv-item .t,.md,.mdbox,.mbody,.ev .txt,.ttl,textarea,input,select,[contenteditable],code,pre,kbd,.notr,.wordmark,.wm-anim,.mark-anim,.plate,.cp-t b,.cp-in>h1,.mhead b,.cv-name b,.chip-task,.mention,.toast .notr,.cl-row .nm>div:first-child,.prow .nm>div:first-child';

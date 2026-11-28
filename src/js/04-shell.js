@@ -493,7 +493,14 @@ function viewMyTurn() {
     h('span', { text: 'It’s just you here so far. Ovrto works best when the whole team is in.' }),
     h('button', { class: 'btn sm pri', onclick: () => openSettings('workspace', 'invites') }, icon('invite', 14), 'Invite teammates'),
     h('button', { class: 'x', 'aria-label': 'Hide', onclick: () => { store.set('hideInviteNudge.' + S.ws.id, true); render(); } }, icon('x', 14))) : null;
-  const top = [hero, stats, tellBar(), agentCard(), leaveBanners(), waitingSection(), lonely];
+  // invites nobody used before they ran out: one tap to send them again
+  const stale = canInvite() ? S.invites.filter(inviteExpired) : [];
+  const staleKey = 'hideStaleInvites.' + S.ws.id + '.' + stale.map(i => i.email).sort().join(',');
+  const staleNote = stale.length && !store.get(staleKey, false) ? h('div', { class: 'info invite-nudge', role: 'note', 'data-stale-invites': String(stale.length) },
+    h('span', { text: stale.length === 1 ? `${stale[0].full_name || stale[0].email} hasn’t joined yet and the invite expired.` : `${stale.length} people haven’t joined yet and their invites expired.` }),
+    h('button', { class: 'btn sm pri', onclick: () => stale.length === 1 ? resendInvite(stale[0], render) : openSettings('workspace', 'invites') }, icon('whatsapp', 14), 'Resend'),
+    h('button', { class: 'x', 'aria-label': 'Hide', onclick: () => { store.set(staleKey, true); render(); } }, icon('x', 14))) : null;
+  const top = [hero, stats, tellBar(), agentCard(), leaveBanners(), waitingSection(), lonely, staleNote];
   if (!S.tasks.length) return [h('div', { class: 'scroll turnpage' }, ...top, h('div', { 'data-tour': 'turn-now' }, emptyState('0 TASKS', 'Clear ground. Add the first task.', { label: 'New task', fn: () => openCreate() }, { label: 'Import from a file', fn: () => openImport() })))];
   return [h('div', { class: 'scroll turnpage' }, ...top,
     now.length ? sec('Your tasks', now, 'turn-now') : h('div', { 'data-tour': 'turn-now' }, emptyState('YOUR MOVE · 0', 'No tasks of yours right now.', { label: 'See the board', fn: () => go({ v: 'work' }) })),

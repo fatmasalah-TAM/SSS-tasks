@@ -1397,3 +1397,6 @@ input[type=date]::-webkit-date-and-time-value{text-align:start}
 .words .wgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 @media (max-width:560px){.words .wgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .words input{min-width:0;width:100%;box-sizing:border-box}
+.invwait{display:flex;flex-direction:column;gap:2px;padding:12px 16px 4px}
+.invstate{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--ink);vertical-align:1px}
+.invstate.old{background:color-mix(in srgb,var(--danger,#c0392b) 16%,transparent);color:var(--danger,#c0392b)}
